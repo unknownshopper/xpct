@@ -29,12 +29,37 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "Organization",
+  "@type": ["Organization", "LocalBusiness"],
   "name": "Proveedora y Comercializadora Tabasqueña",
   "alternateName": "PCT",
   "url": "https://www.pc-t.com.mx/",
+  "logo": "https://www.pc-t.com.mx/img/log33.png",
+  "image": "https://www.pc-t.com.mx/img/og-cover.png",
   "description": "Renta de equipos de alta presión con trazabilidad digital, inspección y pruebas no destructivas, mantenimiento, limpieza industrial, procura y construcción.",
-  "address": { "@type": "PostalAddress", "addressRegion": "Tabasco", "addressCountry": "MX" }
+  "email": "soporte@pc-t.com.mx",
+  "address": { "@type": "PostalAddress", "addressRegion": "Tabasco", "addressCountry": "MX" },
+  "areaServed": [
+    { "@type": "State", "name": "Tabasco" },
+    { "@type": "AdministrativeArea", "name": "Sureste de México" }
+  ],
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "contactType": "sales",
+    "email": "soporte@pc-t.com.mx",
+    "availableLanguage": ["es"]
+  },
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Servicios PCT",
+    "itemListElement": [
+      { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Renta de equipos de alta presión", "description": "Codos, tees, crosses, pup joints, bridas y carretes de 2,000 a 15,000 psi, servicio H2S, con inspección anual vigente y trazabilidad digital." } },
+      { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Inspección y pruebas no destructivas", "description": "VT, UTT, MT (partículas magnéticas), PT y leaking test bajo referencia API 6A, ASME BPVC V, ASTM E709 y E165." } },
+      { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Mantenimiento y reacondicionamiento" } },
+      { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Limpieza industrial" } },
+      { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Procura y proveeduría" } },
+      { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Construcción" } }
+    ]
+  }
 }
 </script>
 <script type="application/ld+json">
