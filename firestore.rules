@@ -147,6 +147,16 @@ service cloud.firestore {
       allow delete: if isRoleAny(['admin']);
     }
 
+    // Ciclo de vida de un equipo con daño: FUERA → REGRESO → RECEPCION →
+    // REINSPECCION → LIBERADO (o BAJA). Quien despacha/recibe avanza etapas;
+    // el historial queda embebido en el doc para auditoría.
+    match /ciclos_dano/{docId} {
+      allow read: if canReadOperativo();
+      allow create, update: if isRoleAny(['admin', 'director', 'sgi', 'supervisor', 'cops', 'auxger', 'auxndt', 'aux_ndt'])
+        || request.auth.token.email == 'auxndt@pct.com';
+      allow delete: if isRoleAny(['admin']);
+    }
+
     match /pruebas/{docId} {
       allow read: if canReadOperativo();
       allow create: if canWritePruebas();

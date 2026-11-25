@@ -394,6 +394,36 @@
                 </div>
             </div>
 
+            <div class="tabla-inspecciones-wrapper" id="insp-seccion-ciclo" style="margin-top:0.75rem; display:none;">
+                <div class="insp-sec-head">
+                    <h3><span class="insp-sec-ico">⟳</span>Ciclo de daño · recepción → reinspección → liberación</h3>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                        <button type="button" id="btn-ciclo-ver-cerrados" style="font-size:0.8rem; padding:0.2rem 0.6rem; border-radius:999px; border:1px solid #d1d5db; background:#f9fafb; color:#4b5563;">Ver cerrados</button>
+                        <button type="button" class="insp-sec-toggle" data-target="insp-ciclo-body">Expandir</button>
+                    </div>
+                </div>
+                <div id="insp-ciclo-body" style="display:none;">
+                <table id="tabla-ciclo" style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                    <thead>
+                        <tr style="background:#f9fafb;">
+                            <th style="text-align:left; padding:0.35rem;">Equipo / activo</th>
+                            <th style="text-align:left; padding:0.35rem;">Daño(s)</th>
+                            <th style="text-align:left; padding:0.35rem;">Destino</th>
+                            <th style="text-align:left; padding:0.35rem;">Orden</th>
+                            <th style="text-align:left; padding:0.35rem;">Etapa</th>
+                            <th style="text-align:left; padding:0.35rem;">Días</th>
+                            <th style="text-align:left; padding:0.35rem;">Historial</th>
+                            <th style="text-align:left; padding:0.35rem;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-ciclo"></tbody>
+                </table>
+                <p id="mensaje-sin-ciclo" style="font-size:0.9rem; color:#6b7280; margin-top:0.75rem; display:none;">
+                    No hay equipos en ciclo de daño.
+                </p>
+                </div>
+            </div>
+
             <div class="tabla-inspecciones-wrapper" id="insp-seccion-activos" style="margin-top:0.75rem; display:none;">
                 <div class="insp-sec-head insp-sec-head--info">
                     <h3><span class="insp-sec-ico">▣</span>En actividad — fuera en pozo / locación</h3>
@@ -4281,6 +4311,19 @@
                                                     recibidoEn: serverTimestamp()
                                                 });
                                                 o.estado = 'RECIBIDO';
+                                                try {
+                                                    const { getDocs: gdC, query: qC, where: wC, arrayUnion: auC } = await import(
+                                                        'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+                                                    );
+                                                    const sc = await gdC(qC(collection(db2, 'ciclos_dano'), wC('ordenSalidaId', '==', o.id), wC('activo', '==', true)));
+                                                    for (const cd of sc.docs) {
+                                                        await updateDoc(docFS(db2, 'ciclos_dano', cd.id), {
+                                                            etapa: 'REGRESO',
+                                                            actualizadoEn: serverTimestamp(),
+                                                            historial: auC({ etapa: 'REGRESO', fecha: new Date().toISOString(), usuario: 'auto:recepcion-reinspeccion', nota: `Orden ${o.folio || ''} recibida` })
+                                                        });
+                                                    }
+                                                } catch {}
                                             } catch {}
                                         }
                                     }
@@ -4318,6 +4361,159 @@
                         } catch {}
                     };
                     await renderTablaOrdenes();
+
+                    // ===== Ciclo de daño: FUERA → REGRESO → RECEPCION → REINSPECCION → LIBERADO/BAJA =====
+                    const CICLO_ETAPAS = {
+                        FUERA:       { label: 'FUERA',        color: '#92400e', bg: '#fffbeb', bd: '#fde68a' },
+                        REGRESO:     { label: 'REGRESÓ',      color: '#1d4ed8', bg: '#eff6ff', bd: '#bfdbfe' },
+                        RECEPCION:   { label: 'RECEPCIÓN',    color: '#6d28d9', bg: '#f5f3ff', bd: '#ddd6fe' },
+                        REINSPECCION:{ label: 'REINSPECCIÓN', color: '#0e7490', bg: '#ecfeff', bd: '#a5f3fc' },
+                        LIBERADO:    { label: 'LIBERADO',     color: '#166534', bg: '#ecfdf5', bd: '#bbf7d0' },
+                        BAJA:        { label: 'BAJA',         color: '#6b7280', bg: '#f3f4f6', bd: '#d1d5db' },
+                        CANCELADO:   { label: 'CANCELADO',    color: '#6b7280', bg: '#f3f4f6', bd: '#d1d5db' }
+                    };
+                    const cicloAvanzar = async (cicloId, etapaNueva, nota) => {
+                        const { getFirestore, doc, updateDoc, serverTimestamp, arrayUnion } = await import(
+                            'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+                        );
+                        const db = getFirestore();
+                        const cerrado = (etapaNueva === 'LIBERADO' || etapaNueva === 'BAJA' || etapaNueva === 'CANCELADO');
+                        const upd = {
+                            etapa: etapaNueva,
+                            activo: !cerrado,
+                            cerradoEn: cerrado ? serverTimestamp() : null,
+                            actualizadoEn: serverTimestamp(),
+                            historial: arrayUnion({
+                                etapa: etapaNueva,
+                                fecha: new Date().toISOString(),
+                                usuario: String(window.currentUserEmail || '').toLowerCase(),
+                                nota: String(nota || '').trim()
+                            })
+                        };
+                        if (etapaNueva === 'RECEPCION') upd.notaRecepcion = String(nota || '').trim();
+                        await updateDoc(doc(db, 'ciclos_dano', cicloId), upd);
+                        try { if (window.pctAudit) await window.pctAudit('ciclos_dano_avanzar', { id: cicloId, etapa: etapaNueva }); } catch {}
+                    };
+                    window._cicloAvanzar = cicloAvanzar;
+
+                    const btnCicloCerrados = document.getElementById('btn-ciclo-ver-cerrados');
+                    if (btnCicloCerrados && !btnCicloCerrados.dataset.bound) {
+                        btnCicloCerrados.dataset.bound = '1';
+                        btnCicloCerrados.addEventListener('click', () => {
+                            window._cicloVerCerrados = !window._cicloVerCerrados;
+                            btnCicloCerrados.textContent = window._cicloVerCerrados ? 'Ver activos' : 'Ver cerrados';
+                            cargarDatos();
+                        });
+                    }
+
+                    const renderTablaCiclos = async () => {
+                        const sec = document.getElementById('insp-seccion-ciclo');
+                        const tbody = document.getElementById('tbody-ciclo');
+                        const msg = document.getElementById('mensaje-sin-ciclo');
+                        if (!sec || !tbody) return;
+                        try {
+                            const { getFirestore, collection, getDocs, query, orderBy, limit } = await import(
+                                'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+                            );
+                            const db = getFirestore();
+                            const snap = await getDocs(query(collection(db, 'ciclos_dano'), orderBy('creadoEn', 'desc'), limit(300)));
+                            const ciclos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                            const lista = window._cicloVerCerrados ? ciclos.filter(c => c.activo === false) : ciclos.filter(c => c.activo !== false);
+                            tbody.innerHTML = '';
+                            if (!ciclos.length) { sec.style.display = 'none'; return; }
+                            sec.style.display = '';
+                            if (msg) msg.style.display = lista.length ? 'none' : '';
+                            lista.forEach(c => {
+                                const et = CICLO_ETAPAS[String(c.etapa || '').toUpperCase()] || CICLO_ETAPAS.FUERA;
+                                const badgeEt = `<span style="display:inline-block; font-size:0.72rem; padding:0.1rem 0.5rem; border-radius:999px; border:1px solid ${et.bd}; background:${et.bg}; color:${et.color}; font-weight:700;">${et.label}</span>`;
+                                const dias = Math.max(0, Math.floor((Date.now() - (toMs(c.actualizadoEn || c.creadoEn) || Date.now())) / 86400000));
+                                const hist = Array.isArray(c.historial) ? c.historial : [];
+                                const histHtml = hist.length
+                                    ? hist.map(h => `<div style="font-size:0.72rem; color:#4b5563; padding:2px 0; border-bottom:1px dotted #e5e7eb;"><strong>${escAttr(String(h.etapa || ''))}</strong> · ${escAttr(formatearFechaRegistro(h.fecha) || '')} · ${escAttr(String(h.usuario || ''))}${h.nota ? ` — ${escAttr(String(h.nota))}` : ''}</div>`).join('')
+                                    : '<div style="font-size:0.72rem; color:#9ca3af;">Sin eventos.</div>';
+                                // Reinspección limpia: última inspección posterior al despacho sin MALO/NO LEGIBLE.
+                                const k = normEqCompact(c.equipo || '');
+                                const latest = k ? ultimaPorEq.get(k) : null;
+                                const oMs = toMs(c.creadoEn) || 0;
+                                let reinspecionLimpia = false;
+                                if (latest) {
+                                    const lMs = toMs(latest.fecha || latest.creadoEn) || 0;
+                                    if (!oMs || !lMs || lMs >= oMs) {
+                                        const ps = Array.isArray(latest.parametros) ? latest.parametros : [];
+                                        reinspecionLimpia = !ps.some(p => ['MALO', 'NO LEGIBLE'].includes(String(p && p.estado || '').trim().toUpperCase()));
+                                    }
+                                }
+                                let acciones = '';
+                                if (c.activo !== false) {
+                                    if (c.etapa === 'REGRESO' && puedeDespachar)
+                                        acciones += `<button type="button" class="cic-btn cic-rec" data-id="${escAttr(c.id)}" style="font-size:0.72rem; padding:0.1rem 0.5rem; border-radius:999px; border:1px solid #ddd6fe; background:#f5f3ff; color:#6d28d9; margin-right:0.25rem;">Recepcionar</button>`;
+                                    if (c.etapa === 'RECEPCION' && puedeDespachar)
+                                        acciones += `<button type="button" class="cic-btn cic-rei" data-id="${escAttr(c.id)}" style="font-size:0.72rem; padding:0.1rem 0.5rem; border-radius:999px; border:1px solid #a5f3fc; background:#ecfeff; color:#0e7490; margin-right:0.25rem;">A reinspección</button>`;
+                                    if (c.etapa === 'REINSPECCION' && puedeDespachar)
+                                        acciones += `<button type="button" class="cic-btn cic-lib" data-id="${escAttr(c.id)}" data-ok="${reinspecionLimpia ? '1' : ''}" style="font-size:0.72rem; padding:0.1rem 0.5rem; border-radius:999px; border:1px solid #bbf7d0; background:#ecfdf5; color:#166534; margin-right:0.25rem;">Liberar</button>`;
+                                    if (window.isAdmin)
+                                        acciones += `<button type="button" class="cic-btn cic-baja" data-id="${escAttr(c.id)}" style="font-size:0.72rem; padding:0.1rem 0.5rem; border-radius:999px; border:1px solid #d1d5db; background:#f3f4f6; color:#6b7280;">Baja</button>`;
+                                }
+                                const tr = document.createElement('tr');
+                                tr.innerHTML = `
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb; font-weight:700;">${escAttr(c.equipo || '')}</td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb; font-size:0.8rem; color:#991b1b;">${escAttr((Array.isArray(c.danos) ? c.danos : []).join(' · '))}</td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb;">${escAttr(c.destino || c.tipo || '-')}</td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb;">${escAttr(c.ordenFolio || '-')}</td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb;">${badgeEt}</td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb;">${dias}</td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb;"><button type="button" class="cic-hist-toggle" style="font-size:0.72rem; padding:0.1rem 0.5rem; border-radius:999px; border:1px solid #d1d5db; background:#f9fafb; color:#4b5563;">${hist.length} evento(s)</button><div class="cic-hist" style="display:none; margin-top:4px; max-width:340px;">${histHtml}</div></td>
+                                    <td style="padding:0.35rem; border-bottom:1px solid #e5e7eb; white-space:nowrap;">${acciones || '—'}</td>`;
+                                tbody.appendChild(tr);
+                            });
+                        } catch (e) { console.error('ciclos_dano:', e); }
+                    };
+                    await renderTablaCiclos();
+
+                    if (!document.getElementById('tabla-ciclo').dataset.bound) {
+                        document.getElementById('tabla-ciclo').dataset.bound = '1';
+                        document.getElementById('tabla-ciclo').addEventListener('click', async (ev) => {
+                            const tgl = ev.target.closest('.cic-hist-toggle');
+                            if (tgl) {
+                                const panel = tgl.parentElement.querySelector('.cic-hist');
+                                if (panel) panel.style.display = panel.style.display === 'none' ? '' : 'none';
+                                return;
+                            }
+                            const btn = ev.target.closest('.cic-btn');
+                            if (!btn) return;
+                            const id = String(btn.dataset.id || '');
+                            if (!id) return;
+                            try {
+                                if (btn.classList.contains('cic-rec')) {
+                                    const nota = window.prompt('Recepción — observaciones (conteo, estado aparente):', '') || '';
+                                    btn.disabled = true;
+                                    await cicloAvanzar(id, 'RECEPCION', nota);
+                                } else if (btn.classList.contains('cic-rei')) {
+                                    const nota = window.prompt('Envío a reinspección — nota (opcional):', '') || '';
+                                    btn.disabled = true;
+                                    await cicloAvanzar(id, 'REINSPECCION', nota);
+                                } else if (btn.classList.contains('cic-lib')) {
+                                    if (btn.dataset.ok !== '1') {
+                                        const cont = window.confirm('No se encontró una reinspección limpia posterior al despacho.\n¿Liberar de todos modos?');
+                                        if (!cont) return;
+                                    }
+                                    const nota = window.prompt('Liberación — nota (opcional):', '') || '';
+                                    btn.disabled = true;
+                                    await cicloAvanzar(id, 'LIBERADO', nota);
+                                } else if (btn.classList.contains('cic-baja')) {
+                                    const nota = window.prompt('Baja del equipo — motivo (decisión del cliente):', '');
+                                    if (nota === null) return;
+                                    btn.disabled = true;
+                                    await cicloAvanzar(id, 'BAJA', nota);
+                                }
+                                cargarDatos();
+                            } catch (e) {
+                                console.error('Acción de ciclo falló', e);
+                                alert('No se pudo completar la acción.');
+                                btn.disabled = false;
+                            }
+                        });
+                    }
 
                     // ===== Tarjetas: Activos / Disponibles / En mantenimiento =====
                     try {
@@ -4812,6 +5008,19 @@
                                     recibidoEn: serverTimestamp()
                                 });
                                 try { if (window.pctAudit) await window.pctAudit('ordenes_salida_recibir', { id, folio: orden.folio || '' }); } catch {}
+                                try {
+                                    const { collection, getDocs, query, where, arrayUnion } = await import(
+                                        'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+                                    );
+                                    const sc = await getDocs(query(collection(db, 'ciclos_dano'), where('ordenSalidaId', '==', id), where('activo', '==', true)));
+                                    for (const cd of sc.docs) {
+                                        await updateDoc(doc(db, 'ciclos_dano', cd.id), {
+                                            etapa: 'REGRESO',
+                                            actualizadoEn: serverTimestamp(),
+                                            historial: arrayUnion({ etapa: 'REGRESO', fecha: new Date().toISOString(), usuario: (window.currentUserEmail || '').toLowerCase(), nota: `Orden ${orden.folio || ''} recibida` })
+                                        });
+                                    }
+                                } catch (e) { console.error('No se pudo actualizar ciclo_dano', e); }
                                 cargarDatos();
                             } else if (btn.classList.contains('os-btn-del')) {
                                 const ok = window.confirm(`¿Eliminar la orden de salida ${orden.folio || id}?\n\nEl/los equipo(s) volverán a "No atendidas" como pendientes.`);
@@ -4819,6 +5028,20 @@
                                 btn.disabled = true;
                                 await deleteDoc(doc(db, 'ordenes_salida', id));
                                 try { if (window.pctAudit) await window.pctAudit('ordenes_salida_delete', { id, folio: orden.folio || '' }); } catch {}
+                                try {
+                                    const { collection, getDocs, query, where, arrayUnion } = await import(
+                                        'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js'
+                                    );
+                                    const sc = await getDocs(query(collection(db, 'ciclos_dano'), where('ordenSalidaId', '==', id), where('activo', '==', true)));
+                                    for (const cd of sc.docs) {
+                                        await updateDoc(doc(db, 'ciclos_dano', cd.id), {
+                                            activo: false,
+                                            etapa: 'CANCELADO',
+                                            actualizadoEn: serverTimestamp(),
+                                            historial: arrayUnion({ etapa: 'CANCELADO', fecha: new Date().toISOString(), usuario: (window.currentUserEmail || '').toLowerCase(), nota: `Orden ${orden.folio || ''} eliminada — equipo vuelve a cuarentena` })
+                                        });
+                                    }
+                                } catch (e) { console.error('No se pudo cerrar ciclo_dano', e); }
                                 cargarDatos();
                             }
                         } catch (e) {
@@ -4948,6 +5171,25 @@
                             };
                             const ref = await addDoc(collection(db, 'ordenes_salida'), payload);
                             try { if (window.pctAudit) await window.pctAudit('ordenes_salida_create', { id: ref.id, tipo: _osalidaTipo, folio, count: items.length }); } catch {}
+                            // Ciclo de daño: un doc por equipo despachado, etapa FUERA.
+                            try {
+                                for (const it of items) {
+                                    await addDoc(collection(db, 'ciclos_dano'), {
+                                        equipo: String(it.equipo || '').trim(),
+                                        danos: [String(it.dano || '').trim()].filter(Boolean),
+                                        ordenSalidaId: ref.id,
+                                        ordenFolio: folio,
+                                        tipo: _osalidaTipo,
+                                        destino: _osalidaTipo === 'TERCERO' ? (destino || 'TERCERO') : 'MANT. INTERNO',
+                                        etapa: 'FUERA',
+                                        activo: true,
+                                        historial: [{ etapa: 'FUERA', fecha: new Date().toISOString(), usuario: email, nota: `Despacho ${folio}` }],
+                                        creadoPor: email,
+                                        creadoEn: serverTimestamp(),
+                                        actualizadoEn: serverTimestamp()
+                                    });
+                                }
+                            } catch (e) { console.error('No se pudo crear ciclo_dano', e); }
                             osCerrar();
                             imprimirOrdenSalida({ ...payload, creadoPor: email });
                             setTimeout(() => { try { cargarDatos(); } catch {} }, 800);

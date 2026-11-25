@@ -56,7 +56,8 @@
         <!-- Filtros de búsqueda para equipos -->
         <section style="margin-bottom: 0.75rem; display:flex; flex-wrap:wrap; gap:0.75rem; align-items:flex-end; justify-content:space-between;">
             <div style="display:flex; flex-wrap:wrap; gap:0.5rem; align-items:flex-end;">
-                <input type="search" id="trz-buscar-equipo" placeholder="Buscar equipo / activo" style="min-width: 260px;">
+                <input type="search" id="trz-buscar-equipo" list="trz-datalist-equipos" placeholder="Buscar equipo / activo" style="min-width: 260px;">
+                <datalist id="trz-datalist-equipos"></datalist>
                 <input type="search" id="trz-buscar-cliente" placeholder="Buscar cliente" style="min-width: 220px;">
             </div>
             <div style="font-size: 0.85rem; color:#4b5563;">
@@ -426,6 +427,20 @@
             agruparClientes();
             agruparUbicaciones();
             agruparOc();
+
+            // Autocompletado del buscador de equipo con todo el catálogo con historial.
+            try {
+                const dl = document.getElementById('trz-datalist-equipos');
+                if (dl) {
+                    dl.innerHTML = '';
+                    equiposAgrupados.forEach(grp => {
+                        const opt = document.createElement('option');
+                        opt.value = grp.nombre;
+                        dl.appendChild(opt);
+                    });
+                }
+            } catch {}
+
             renderListaPrincipal();
 
             // Mostrar botón de migración (admin/director) y enlazar acción
@@ -831,7 +846,10 @@
                 activarBoton(btnModoOs, [btnModoEquipo, btnModoOs, btnModoCliente, btnModoUbicacion, btnModoOc]);
 
                 let lista = osAgrupadas.filter(grp => {
-                    if (filtroEq && !grp.os.toLowerCase().includes(filtroEq)) return false;
+                    if (filtroEq) {
+                        const eqTxt = (grp.equipos || []).join(' ').toLowerCase();
+                        if (!grp.os.toLowerCase().includes(filtroEq) && !eqTxt.includes(filtroEq)) return false;
+                    }
                     if (filtroCli) {
                         const clientesTxt = (grp.clientes || []).join(' ').toLowerCase();
                         if (!clientesTxt.includes(filtroCli)) return false;
@@ -899,7 +917,10 @@
                 activarBoton(btnModoCliente, [btnModoEquipo, btnModoOs, btnModoCliente, btnModoUbicacion, btnModoOc]);
 
                 let lista = clientesAgrupados.filter(grp => {
-                    if (filtroEq && !grp.cliente.toLowerCase().includes(filtroEq)) return false;
+                    if (filtroEq) {
+                        const eqTxt = (grp.equipos || []).join(' ').toLowerCase();
+                        if (!grp.cliente.toLowerCase().includes(filtroEq) && !eqTxt.includes(filtroEq)) return false;
+                    }
                     if (filtroCli && !grp.cliente.toLowerCase().includes(filtroCli)) return false;
                     return true;
                 });
@@ -963,7 +984,8 @@
 
                 let lista = ubicacionesAgrupadas.filter(grp => {
                     const clave = `${grp.cliente} ${grp.ubicacion}`.toLowerCase();
-                    if (filtroEq && !clave.includes(filtroEq)) return false;
+                    const eqTxt = (grp.equipos || []).join(' ').toLowerCase();
+                    if (filtroEq && !clave.includes(filtroEq) && !eqTxt.includes(filtroEq)) return false;
                     if (filtroCli && !clave.includes(filtroCli)) return false;
                     return true;
                 });
