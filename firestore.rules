@@ -139,6 +139,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Periodos/cortes de servicio por actividad (tabulador, trazabilidades).
+    match /actividadPeriodos/{docId} {
+      allow read: if canReadOperativo();
+      allow write: if isRoleAny(['admin', 'sgi', 'director']);
+    }
+
     // Órdenes de salida a mantenimiento interno / tercero (despacho desde "No atendidas").
     match /ordenes_salida/{docId} {
       allow read: if canReadOperativo();
