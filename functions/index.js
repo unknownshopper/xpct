@@ -1854,7 +1854,7 @@ export const sendNoAtendidasEmail = onRequest(
       const subject = `No atendidas (daño) - ${DateTime.now().setZone(TZ).toFormat('dd/LL/yyyy')}`;
 
       const to = parseEmailList(process.env.MAIL_NO_ATENDIDAS_TO || 'cops@pc-t.com.mx');
-      const cc = parseEmailList(process.env.MAIL_NO_ATENDIDAS_CC || 'sgi@pc-t.com.mx, auxger@pc-t.com.mx, admin@pc-t.com.mx, lgmt@pc-t.com.mx, jalcz@pc-t.com.mx');
+      const cc = parseEmailList(process.env.MAIL_NO_ATENDIDAS_CC || 'sgi@pc-t.com.mx, soporte_ndt@pc-t.com.mx, admin@pc-t.com.mx, lgmt@pc-t.com.mx, jalcz@pc-t.com.mx');
       const bcc = parseEmailList(process.env.MAIL_NO_ATENDIDAS_BCC || '');
 
       if (isMailDisabled()) {

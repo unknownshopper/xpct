@@ -12,7 +12,7 @@ admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
 });
 
-const email = "auxger@pc-t.com.mx";
+const email = "soporte_ndt@pc-t.com.mx";
 
 const run = async () => {
   const user = await admin.auth().getUserByEmail(email);

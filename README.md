@@ -431,7 +431,7 @@ Definición de roles y su alcance en la aplicación. Inspector y Capturista comp
   - sgi@pc-t.com.mx → Rol: supervisor → Nombre: Rubén
   - cops@pc-t.com.mx → Rol: supervisor → Nombre: COP
 
-  - auxger@pc-t.com.mx → Rol: capturista → Nombre: Valeria
+  - soporte_ndt@pc-t.com.mx → Rol: auxger → Nombre: Soporte NDT
   - capturista@pc-t.com.mx → Rol: capturista → Nombre: Capturista
   - inspector01@pct.com → Rol: inspector → Nombre: Inspector
   - the@unknownshoppers.com → Rol: admin → Nombre: admin
@@ -456,7 +456,7 @@ Definición de roles y su alcance en la aplicación. Inspector y Capturista comp
 - **capturista**
   - Puede crear nuevas Pruebas e Inspecciones.
   - En listados: solo lectura y ver detalle. Sin edición, sin eliminar, sin checkboxes.
-  - En pruebas.html: el campo `Técnico` se auto-llena según correo y queda bloqueado (p. ej. `auxger@pc-t.com.mx` → “Valeria”).
+  - En pruebas.html: el campo `Técnico` se auto-llena según correo/displayName y queda bloqueado (p. ej. `soporte_ndt@pc-t.com.mx` → “Soporte NDT”).
 
 - **inspector**
   - Mismas reglas que Capturista (solo lectura en listados, crear nuevas, sin eliminar). No tiene privilegios adicionales.
